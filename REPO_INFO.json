@@ -1,0 +1,19 @@
+{
+  "name": "mall4cloud-payment",
+  "system": "mall4cloud",
+  "role": "SERVICE",
+  "description": "支付服务：支付信息、支付通知与回调。",
+  "techStack": "Java 17 / Spring Boot 4.0.3 / Spring Cloud / Nacos / Maven",
+  "isEntry": false,
+  "allowAgentModify": true,
+  "buildCommand": "mvn -q -DskipTests package",
+  "testCommand": "mvn -q test",
+  "dependsOn": [
+    "mall4cloud-common-api"
+  ],
+  "modules": [
+    "mall4cloud-payment"
+  ],
+  "language": "Java",
+  "port": 9113
+}
