@@ -52,20 +52,32 @@ public class PayInfoServiceImpl implements PayInfoService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PayInfoBO pay(Long userId, PayInfoDTO payParam) {
-        // 支付单号
-        ServerResponseEntity<Long> segmentIdResponse = segmentFeignClient.getSegmentId(PayInfo.DISTRIBUTED_ID_KEY);
-        if (!segmentIdResponse.isSuccess()) {
-            throw new Mall4cloudException(ResponseEnum.EXCEPTION);
+        List<Long> orderIds = payParam == null ? null : payParam.getOrderIds();
+        // 订单号不能为空，为空时不生成支付单号、不保存支付信息
+        if (orderIds == null || orderIds.isEmpty()) {
+            throw new Mall4cloudException(ResponseEnum.ORDER_NOT_EXIST);
         }
-        Long payId = segmentIdResponse.getData();
-        List<Long> orderIds = payParam.getOrderIds();
 
+        // 先调用订单服务校验订单状态并获取支付金额，订单服务失败时携带其错误消息抛出
         ServerResponseEntity<OrderAmountVO> ordersAmountAndIfNoCancelResponse = orderFeignClient.getOrdersAmountAndIfNoCancel(orderIds);
         // 如果订单已经关闭了，此时不能够支付了
         if (!ordersAmountAndIfNoCancelResponse.isSuccess()) {
             throw new Mall4cloudException(ordersAmountAndIfNoCancelResponse.getMsg());
         }
         OrderAmountVO orderAmount = ordersAmountAndIfNoCancelResponse.getData();
+
+        // 检查该批订单是否已有支付成功的记录，防止重复支付
+        Integer payStatus = payInfoMapper.getPayStatusByOrderIds(StrUtil.join(StrUtil.COMMA, orderIds));
+        if (Objects.equals(payStatus, PayStatus.PAYED.value())) {
+            throw new Mall4cloudException(ResponseEnum.ORDER_PAYED);
+        }
+
+        // 支付单号
+        ServerResponseEntity<Long> segmentIdResponse = segmentFeignClient.getSegmentId(PayInfo.DISTRIBUTED_ID_KEY);
+        if (!segmentIdResponse.isSuccess()) {
+            throw new Mall4cloudException(ResponseEnum.EXCEPTION);
+        }
+        Long payId = segmentIdResponse.getData();
         PayInfo payInfo = new PayInfo();
         payInfo.setPayId(payId);
         payInfo.setUserId(userId);
